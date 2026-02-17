@@ -1,0 +1,1034 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SmartCross 3D — Maqueta Interactiva · Feria STEAM 2026</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Rajdhani:wght@300;400;600;700&display=swap');
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box
+        }
+
+        body {
+            background: #080a0f;
+            font-family: 'Rajdhani', sans-serif;
+            color: #cdd6f4;
+            overflow: hidden;
+            height: 100vh
+        }
+
+        #canvas3d {
+            display: block;
+            width: 100%;
+            height: 100%
+        }
+
+        /* Header */
+        #hud-header {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            z-index: 100;
+            background: linear-gradient(180deg, rgba(8, 10, 15, 0.95), rgba(8, 10, 15, 0.6), transparent);
+            text-align: center;
+            padding: 14px 20px 28px;
+            pointer-events: none;
+        }
+
+        #hud-header h1 {
+            font-family: 'Orbitron', monospace;
+            font-size: clamp(13px, 2.8vw, 22px);
+            color: #ffd60a;
+            text-shadow: 0 0 20px rgba(255, 214, 10, 0.5);
+            letter-spacing: 3px;
+        }
+
+        #hud-header p {
+            font-size: 11px;
+            color: #555;
+            letter-spacing: 3px;
+            text-transform: uppercase;
+            margin-top: 2px
+        }
+
+        /* Zoom buttons panel */
+        #zoom-panel {
+            position: fixed;
+            left: 16px;
+            top: 50%;
+            transform: translateY(-50%);
+            z-index: 200;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .zoom-btn {
+            width: 48px;
+            height: 48px;
+            border-radius: 12px;
+            border: 1px solid rgba(255, 107, 53, 0.3);
+            background: rgba(15, 21, 32, 0.9);
+            backdrop-filter: blur(10px);
+            color: #ff6b35;
+            font-size: 18px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.3s;
+            font-family: 'Rajdhani', sans-serif;
+            box-shadow: 0 4px 16px rgba(0, 0, 0, 0.5);
+        }
+
+        .zoom-btn:hover {
+            background: rgba(255, 107, 53, 0.15);
+            border-color: #ff6b35;
+            transform: scale(1.08)
+        }
+
+        .zoom-btn.active {
+            background: rgba(255, 107, 53, 0.25);
+            border-color: #ff6b35;
+            color: #fff
+        }
+
+        .zoom-btn svg {
+            width: 22px;
+            height: 22px
+        }
+
+        .zoom-btn .btn-icon {
+            font-size: 20px;
+            line-height: 1
+        }
+
+        /* POI Buttons */
+        #poi-panel {
+            position: fixed;
+            right: 16px;
+            top: 50%;
+            transform: translateY(-50%);
+            z-index: 200;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            max-height: 80vh;
+            overflow-y: auto;
+        }
+
+        .poi-btn {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 10px 14px;
+            border-radius: 10px;
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            background: rgba(15, 21, 32, 0.92);
+            backdrop-filter: blur(10px);
+            cursor: pointer;
+            transition: all 0.3s;
+            min-width: 180px;
+            box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4);
+        }
+
+        .poi-btn:hover {
+            border-color: rgba(255, 107, 53, 0.5);
+            background: rgba(255, 107, 53, 0.08);
+            transform: translateX(-4px)
+        }
+
+        .poi-btn.active {
+            border-color: #ff6b35;
+            background: rgba(255, 107, 53, 0.15)
+        }
+
+        .poi-icon {
+            width: 32px;
+            height: 32px;
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 16px;
+            flex-shrink: 0;
+        }
+
+        .poi-label {
+            font-size: 12px;
+            font-family: 'Orbitron', monospace;
+            color: #aaa;
+            letter-spacing: 1px
+        }
+
+        .poi-btn:hover .poi-label {
+            color: #fff
+        }
+
+        .poi-btn.active .poi-label {
+            color: #ff6b35
+        }
+
+        /* Info popup */
+        #info-popup {
+            position: fixed;
+            bottom: 24px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 300;
+            background: rgba(10, 16, 24, 0.95);
+            border: 1px solid rgba(255, 107, 53, 0.3);
+            border-radius: 14px;
+            padding: 18px 24px;
+            max-width: 480px;
+            width: 90%;
+            backdrop-filter: blur(16px);
+            box-shadow: 0 8px 40px rgba(0, 0, 0, 0.7), 0 0 30px rgba(255, 107, 53, 0.05);
+            display: none;
+            animation: popup-in 0.4s ease-out;
+        }
+
+        @keyframes popup-in {
+            from {
+                opacity: 0;
+                transform: translateX(-50%) translateY(20px)
+            }
+
+            to {
+                opacity: 1;
+                transform: translateX(-50%) translateY(0)
+            }
+        }
+
+        #info-popup .popup-title {
+            font-family: 'Orbitron', monospace;
+            font-size: 13px;
+            letter-spacing: 2px;
+            margin-bottom: 8px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        #info-popup .popup-body {
+            font-size: 14px;
+            line-height: 1.7;
+            color: #8899aa
+        }
+
+        #info-popup .popup-body strong {
+            color: #ddd
+        }
+
+        #info-popup .popup-close {
+            position: absolute;
+            top: 10px;
+            right: 14px;
+            background: none;
+            border: none;
+            color: #555;
+            font-size: 18px;
+            cursor: pointer;
+            transition: color 0.2s;
+        }
+
+        #info-popup .popup-close:hover {
+            color: #ff6b35
+        }
+
+        /* Controls hint */
+        #controls-hint {
+            position: fixed;
+            bottom: 16px;
+            left: 16px;
+            z-index: 100;
+            font-size: 11px;
+            color: #333;
+            letter-spacing: 1px;
+            font-family: 'Orbitron', monospace;
+        }
+
+        #controls-hint span {
+            color: #555
+        }
+
+        /* Loading */
+        #loading {
+            position: fixed;
+            inset: 0;
+            z-index: 9999;
+            background: #080a0f;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            transition: opacity 0.8s;
+        }
+
+        #loading.hidden {
+            opacity: 0;
+            pointer-events: none
+        }
+
+        #loading h2 {
+            font-family: 'Orbitron', monospace;
+            color: #ffd60a;
+            font-size: 18px;
+            letter-spacing: 4px;
+            margin-bottom: 16px
+        }
+
+        .loader {
+            width: 50px;
+            height: 50px;
+            border: 3px solid rgba(255, 107, 53, 0.15);
+            border-top-color: #ff6b35;
+            border-radius: 50%;
+            animation: spin 0.8s linear infinite
+        }
+
+        @keyframes spin {
+            to {
+                transform: rotate(360deg)
+            }
+        }
+
+        /* Responsive */
+        @media(max-width:700px) {
+            #poi-panel {
+                right: 8px;
+                min-width: 0
+            }
+
+            .poi-btn {
+                min-width: 44px;
+                padding: 8px
+            }
+
+            .poi-label {
+                display: none
+            }
+
+            #zoom-panel {
+                left: 8px
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+    <div id="loading">
+        <h2>SMARTCROSS 3D</h2>
+        <div class="loader"></div>
+    </div>
+
+    <div id="hud-header">
+        <h1>🚦 SMARTCROSS — CRUCE PEATONAL INTELIGENTE</h1>
+        <p>Feria STEAM 2026 · ODS 11 · Ciudades Sostenibles · Maqueta 3D Interactiva</p>
+    </div>
+
+    <div id="zoom-panel">
+        <button class="zoom-btn" onclick="zoomIn()" title="Acercar"><span class="btn-icon">+</span></button>
+        <button class="zoom-btn" onclick="zoomOut()" title="Alejar"><span class="btn-icon">−</span></button>
+        <button class="zoom-btn" onclick="resetView()" title="Vista inicial"><span class="btn-icon">⌂</span></button>
+    </div>
+
+    <div id="poi-panel">
+        <button class="poi-btn" onclick="focusPOI('semaforo')" id="btn-semaforo">
+            <div class="poi-icon" style="background:rgba(0,230,118,0.15);color:#00e676">🚦</div>
+            <span class="poi-label">Semáforo</span>
+        </button>
+        <button class="poi-btn" onclick="focusPOI('radar')" id="btn-radar">
+            <div class="poi-icon" style="background:rgba(0,180,216,0.15);color:#00b4d8">📡</div>
+            <span class="poi-label">Radar</span>
+        </button>
+        <button class="poi-btn" onclick="focusPOI('cruce')" id="btn-cruce">
+            <div class="poi-icon" style="background:rgba(255,214,10,0.15);color:#ffd60a">🚶</div>
+            <span class="poi-label">Cruce</span>
+        </button>
+        <button class="poi-btn" onclick="focusPOI('senal')" id="btn-senal">
+            <div class="poi-icon" style="background:rgba(255,214,10,0.15);color:#ffd60a">⚠️</div>
+            <span class="poi-label">Señal</span>
+        </button>
+        <button class="poi-btn" onclick="focusPOI('panel')" id="btn-panel">
+            <div class="poi-icon" style="background:rgba(0,180,216,0.15);color:#00b4d8">📊</div>
+            <span class="poi-label">Panel</span>
+        </button>
+        <button class="poi-btn" onclick="focusPOI('auto')" id="btn-auto">
+            <div class="poi-icon" style="background:rgba(255,45,45,0.15);color:#ff2d2d">🚗</div>
+            <span class="poi-label">Auto</span>
+        </button>
+    </div>
+
+    <div id="info-popup">
+        <button class="popup-close" onclick="closePopup()">✕</button>
+        <div class="popup-title" id="popup-title"></div>
+        <div class="popup-body" id="popup-body"></div>
+    </div>
+
+    <div id="controls-hint">
+        <span>🖱 CLICK+ARRASTRAR</span> rotar · <span>SCROLL</span> zoom · <span>CLICK DERECHO</span> mover
+    </div>
+
+    <canvas id="canvas3d"></canvas>
+
+    <script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.163.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.163.0/examples/jsm/"
+  }
+}
+</script>
+
+    <script type="module">
+        import * as THREE from 'three';
+        import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+        // ─── SCENE SETUP ───
+        const canvas = document.getElementById('canvas3d');
+        const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false });
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        renderer.toneMappingExposure = 1.8;
+
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x0e1520);
+        scene.fog = new THREE.FogExp2(0x0e1520, 0.008);
+
+        const camera = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.1, 500);
+        camera.position.set(22, 18, 22);
+
+        const controls = new OrbitControls(camera, canvas);
+        controls.enableDamping = true;
+        controls.dampingFactor = 0.08;
+        controls.target.set(0, 0, 0);
+        controls.minDistance = 5;
+        controls.maxDistance = 60;
+        controls.maxPolarAngle = Math.PI / 2.15;
+        controls.update();
+
+        // ─── LIGHTING ───
+        const ambientLight = new THREE.AmbientLight(0x4466aa, 1.8);
+        scene.add(ambientLight);
+
+        const moonLight = new THREE.DirectionalLight(0x88aadd, 1.2);
+        moonLight.position.set(-20, 30, 10);
+        moonLight.castShadow = true;
+        moonLight.shadow.mapSize.set(2048, 2048);
+        moonLight.shadow.camera.left = -25;
+        moonLight.shadow.camera.right = 25;
+        moonLight.shadow.camera.top = 25;
+        moonLight.shadow.camera.bottom = -25;
+        scene.add(moonLight);
+
+        const hemiLight = new THREE.HemisphereLight(0x6688cc, 0x224422, 0.8);
+        scene.add(hemiLight);
+
+        // Extra fill lights for better visibility
+        const fillLight1 = new THREE.DirectionalLight(0xffeedd, 0.6);
+        fillLight1.position.set(20, 20, -15);
+        scene.add(fillLight1);
+
+        const fillLight2 = new THREE.DirectionalLight(0xddeeff, 0.4);
+        fillLight2.position.set(-15, 15, 20);
+        scene.add(fillLight2);
+
+        const fillLight3 = new THREE.PointLight(0xffffff, 0.5, 50);
+        fillLight3.position.set(0, 20, 0);
+        scene.add(fillLight3);
+
+        // Street lamp lights
+        function addStreetLight(x, z) {
+            const light = new THREE.PointLight(0xffd54f, 3.5, 25, 1.2);
+            light.position.set(x, 5.5, z);
+            light.castShadow = true;
+            light.shadow.mapSize.set(512, 512);
+            scene.add(light);
+            return light;
+        }
+        const sl1 = addStreetLight(-5, -5);
+        const sl2 = addStreetLight(5, -5);
+
+        // Traffic light glow
+        const tlGlowL = new THREE.PointLight(0x00e676, 2, 12, 1.2);
+        tlGlowL.position.set(-3, 3, 0);
+        scene.add(tlGlowL);
+        const tlGlowR = new THREE.PointLight(0x00e676, 2, 12, 1.2);
+        tlGlowR.position.set(3, 3, 0);
+        scene.add(tlGlowR);
+
+        // ─── MATERIALS ───
+        const matGrass = new THREE.MeshStandardMaterial({ color: 0x2d6a27, roughness: 0.9, metalness: 0 });
+        const matRoad = new THREE.MeshStandardMaterial({ color: 0x2a2c32, roughness: 0.85, metalness: 0.05 });
+        const matSidewalk = new THREE.MeshStandardMaterial({ color: 0xc4b899, roughness: 0.75, metalness: 0 });
+        const matWhite = new THREE.MeshStandardMaterial({ color: 0xf5f0e0, roughness: 0.5 });
+        const matBuildingDark = new THREE.MeshStandardMaterial({ color: 0x1a2030, roughness: 0.7, metalness: 0.1 });
+        const matBuildingLight = new THREE.MeshStandardMaterial({ color: 0x222a3a, roughness: 0.7, metalness: 0.1 });
+        const matRoof = new THREE.MeshStandardMaterial({ color: 0x2a3248, roughness: 0.6, metalness: 0.15 });
+        const matMetal = new THREE.MeshStandardMaterial({ color: 0x607d8b, roughness: 0.3, metalness: 0.8 });
+        const matDarkMetal = new THREE.MeshStandardMaterial({ color: 0x1a1a1a, roughness: 0.4, metalness: 0.7 });
+        const matRedLight = new THREE.MeshStandardMaterial({ color: 0x2a0505, roughness: 0.5, emissive: 0x1a0000, emissiveIntensity: 0.3 });
+        const matYellowOff = new THREE.MeshStandardMaterial({ color: 0x2a2000, roughness: 0.5, emissive: 0x1a1500, emissiveIntensity: 0.2 });
+        const matGreenOn = new THREE.MeshStandardMaterial({ color: 0x00e676, roughness: 0.3, emissive: 0x00e676, emissiveIntensity: 1.5 });
+        const matYellow = new THREE.MeshStandardMaterial({ color: 0xffd60a, roughness: 0.3, emissive: 0xffd60a, emissiveIntensity: 0.6 });
+        const matLampBulb = new THREE.MeshStandardMaterial({ color: 0xfffde7, emissive: 0xffd600, emissiveIntensity: 2, roughness: 0.2 });
+        const matBlue = new THREE.MeshStandardMaterial({ color: 0x00b4d8, roughness: 0.3, emissive: 0x00b4d8, emissiveIntensity: 0.5 });
+        const matSmartStripe = new THREE.MeshStandardMaterial({ color: 0x00e676, roughness: 0.4, emissive: 0x00e676, emissiveIntensity: 0.4, transparent: true, opacity: 0.7 });
+        const matWindow = new THREE.MeshStandardMaterial({ color: 0x4fc3f7, emissive: 0x4fc3f7, emissiveIntensity: 0.8, roughness: 0.3 });
+        const matWindowWarm = new THREE.MeshStandardMaterial({ color: 0xfff3b0, emissive: 0xfff3b0, emissiveIntensity: 0.5, roughness: 0.3 });
+        const matCarRed = new THREE.MeshStandardMaterial({ color: 0xc62828, roughness: 0.4, metalness: 0.3 });
+        const matCarBlue = new THREE.MeshStandardMaterial({ color: 0x1565c0, roughness: 0.4, metalness: 0.3 });
+        const matCarGlass = new THREE.MeshStandardMaterial({ color: 0x8ec8ff, roughness: 0.1, metalness: 0.5, transparent: true, opacity: 0.5 });
+        const matTire = new THREE.MeshStandardMaterial({ color: 0x111111, roughness: 0.9 });
+        const matSkin = new THREE.MeshStandardMaterial({ color: 0xffcc80, roughness: 0.7 });
+        const matTreeTrunk = new THREE.MeshStandardMaterial({ color: 0x5d4037, roughness: 0.9 });
+        const matTreeLeaves = new THREE.MeshStandardMaterial({ color: 0x388e3c, roughness: 0.8 });
+        const matDashYellow = new THREE.MeshStandardMaterial({ color: 0xffd60a, roughness: 0.5, emissive: 0xffd60a, emissiveIntensity: 0.2 });
+        const matPanelBg = new THREE.MeshStandardMaterial({ color: 0x050d14, roughness: 0.5, emissive: 0x00b4d8, emissiveIntensity: 0.05 });
+
+        // ─── GROUND ───
+        const ground = new THREE.Mesh(new THREE.BoxGeometry(30, 0.3, 30), matGrass);
+        ground.position.y = -0.15;
+        ground.receiveShadow = true;
+        scene.add(ground);
+
+        // Road
+        const road = new THREE.Mesh(new THREE.BoxGeometry(30, 0.32, 8), matRoad);
+        road.position.y = -0.01;
+        road.receiveShadow = true;
+        scene.add(road);
+
+        // Sidewalks
+        function makeSidewalk(z) {
+            const sw = new THREE.Mesh(new THREE.BoxGeometry(30, 0.5, 2.5), matSidewalk);
+            sw.position.set(0, 0.1, z);
+            sw.castShadow = true;
+            sw.receiveShadow = true;
+            scene.add(sw);
+        }
+        makeSidewalk(-5.2);
+        makeSidewalk(5.2);
+
+        // Center dashed line
+        for (let x = -14; x <= 14; x += 2.5) {
+            const dash = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.02, 0.15), matDashYellow);
+            dash.position.set(x, 0.17, 0);
+            scene.add(dash);
+        }
+
+        // ─── CROSSWALK ───
+        const crosswalkGroup = new THREE.Group();
+        crosswalkGroup.name = 'crosswalk';
+        for (let z = -3.5; z <= 3.5; z += 1) {
+            const isSmart = Math.abs(z) % 2 < 0.5;
+            const stripe = new THREE.Mesh(
+                new THREE.BoxGeometry(4, 0.03, 0.6),
+                isSmart ? matSmartStripe : matWhite
+            );
+            stripe.position.set(0, 0.17, z);
+            stripe.receiveShadow = true;
+            crosswalkGroup.add(stripe);
+        }
+        scene.add(crosswalkGroup);
+
+        // ─── BUILDINGS ───
+        function makeBuilding(x, z, w, d, h, mat) {
+            const group = new THREE.Group();
+            // Main body
+            const body = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+            body.position.set(x, h / 2, z);
+            body.castShadow = true;
+            body.receiveShadow = true;
+            group.add(body);
+            // Roof
+            const roof = new THREE.Mesh(new THREE.BoxGeometry(w + 0.2, 0.15, d + 0.2), matRoof);
+            roof.position.set(x, h + 0.075, z);
+            roof.castShadow = true;
+            group.add(roof);
+            // Windows
+            const winRows = Math.floor(h / 1.2);
+            const winCols = Math.floor(w / 1.4);
+            for (let r = 0; r < winRows; r++) {
+                for (let c = 0; c < winCols; c++) {
+                    const winMat = Math.random() > 0.35 ? matWindow : (Math.random() > 0.5 ? matWindowWarm : matBuildingDark);
+                    const win = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.6, 0.05), winMat);
+                    win.position.set(
+                        x - w / 2 + 0.8 + c * 1.3,
+                        0.8 + r * 1.2,
+                        z - d / 2 - 0.02
+                    );
+                    group.add(win);
+                    // Back windows
+                    const winB = win.clone();
+                    winB.position.z = z + d / 2 + 0.02;
+                    group.add(winB);
+                }
+            }
+            scene.add(group);
+            return group;
+        }
+        makeBuilding(-10, -9, 4, 3, 7, matBuildingDark);
+        makeBuilding(-6, -9.5, 3, 2.5, 5, matBuildingLight);
+        makeBuilding(10, -9, 4.5, 3.2, 8, matBuildingDark);
+        makeBuilding(6.5, -9.5, 2.8, 2.5, 4.5, matBuildingLight);
+        makeBuilding(-9, 9, 3.5, 3, 5.5, matBuildingLight);
+        makeBuilding(9, 9.5, 4, 3, 6, matBuildingDark);
+
+        // ─── TRAFFIC LIGHTS ───
+        function makeTrafficLight(x, z, rotY) {
+            const group = new THREE.Group();
+            group.name = 'trafficLight';
+            // Pole
+            const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 4.5, 8), matMetal);
+            pole.position.y = 2.25;
+            pole.castShadow = true;
+            group.add(pole);
+            // Box
+            const box = new THREE.Mesh(new THREE.BoxGeometry(0.55, 1.6, 0.4), matDarkMetal);
+            box.position.y = 4.8;
+            box.castShadow = true;
+            group.add(box);
+            // Visor tops
+            for (let i = 0; i < 3; i++) {
+                const visor = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.06, 0.25), matDarkMetal);
+                visor.position.set(0, 5.35 - i * 0.5, -0.25);
+                group.add(visor);
+            }
+            // Lights
+            const redL = new THREE.Mesh(new THREE.SphereGeometry(0.18, 16, 16), matRedLight);
+            redL.position.set(0, 5.25, -0.22);
+            group.add(redL);
+            const yelL = new THREE.Mesh(new THREE.SphereGeometry(0.18, 16, 16), matYellowOff);
+            yelL.position.set(0, 4.75, -0.22);
+            group.add(yelL);
+            const grnL = new THREE.Mesh(new THREE.SphereGeometry(0.18, 16, 16), matGreenOn);
+            grnL.position.set(0, 4.25, -0.22);
+            group.add(grnL);
+
+            group.position.set(x, 0, z);
+            group.rotation.y = rotY || 0;
+            scene.add(group);
+            return { group, grnL };
+        }
+        const tl1 = makeTrafficLight(-3, -4.5, 0);
+        const tl2 = makeTrafficLight(3, 4.5, Math.PI);
+
+        // ─── WARNING SIGNS ───
+        function makeWarningSign(x, z) {
+            const group = new THREE.Group();
+            group.name = 'warningSign';
+            const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.05, 3, 8), matMetal);
+            pole.position.y = 1.5;
+            pole.castShadow = true;
+            group.add(pole);
+            // Diamond sign
+            const signGeo = new THREE.BoxGeometry(0.8, 0.8, 0.06);
+            const sign = new THREE.Mesh(signGeo, matYellow);
+            sign.position.y = 3.2;
+            sign.rotation.z = Math.PI / 4;
+            sign.castShadow = true;
+            group.add(sign);
+            // Exclamation (small dark box)
+            const exc = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.3, 0.08), matDarkMetal);
+            exc.position.y = 3.25;
+            group.add(exc);
+            const dot = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.08, 0.08), matDarkMetal);
+            dot.position.y = 3.0;
+            group.add(dot);
+
+            group.position.set(x, 0, z);
+            scene.add(group);
+            return group;
+        }
+        const ws1 = makeWarningSign(-7, -4.5);
+        const ws2 = makeWarningSign(7, 4.5);
+
+        // ─── SPEED SENSOR / RADAR ───
+        const radarGroup = new THREE.Group();
+        radarGroup.name = 'radar';
+        const radarBox = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.8, 0.5), matPanelBg);
+        radarBox.position.set(-6, 1.5, -0.5);
+        radarBox.castShadow = true;
+        radarGroup.add(radarBox);
+        // Radar pole
+        const rPole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 1.5, 8), matMetal);
+        rPole.position.set(-6, 0.75, -0.5);
+        rPole.castShadow = true;
+        radarGroup.add(rPole);
+        // Lens
+        const lens = new THREE.Mesh(new THREE.SphereGeometry(0.15, 16, 16), matBlue);
+        lens.position.set(-5.4, 1.5, -0.5);
+        radarGroup.add(lens);
+        scene.add(radarGroup);
+
+        // ─── DATA PANEL ───
+        const panelGroup = new THREE.Group();
+        panelGroup.name = 'dataPanel';
+        const panelBoard = new THREE.Mesh(new THREE.BoxGeometry(2.5, 1.8, 0.15), matPanelBg);
+        panelBoard.position.set(0, 6, -7);
+        panelBoard.castShadow = true;
+        panelGroup.add(panelBoard);
+        // Panel pole
+        const pPole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 5.5, 8), matMetal);
+        pPole.position.set(0, 2.75, -7);
+        pPole.castShadow = true;
+        panelGroup.add(pPole);
+        // Screen glow
+        const screenGlow = new THREE.Mesh(
+            new THREE.PlaneGeometry(2.2, 1.5),
+            new THREE.MeshStandardMaterial({ color: 0x00b4d8, emissive: 0x00b4d8, emissiveIntensity: 0.3, transparent: true, opacity: 0.4 })
+        );
+        screenGlow.position.set(0, 6, -6.91);
+        panelGroup.add(screenGlow);
+        const panelLight = new THREE.PointLight(0x00b4d8, 0.5, 6);
+        panelLight.position.set(0, 6, -6.5);
+        panelGroup.add(panelLight);
+        scene.add(panelGroup);
+
+        // ─── STREET LAMPS ───
+        function makeStreetLamp(x, z) {
+            const group = new THREE.Group();
+            const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 5.5, 8), matMetal);
+            pole.position.y = 2.75;
+            pole.castShadow = true;
+            group.add(pole);
+            // Arm
+            const arm = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.12, 0.12), matMetal);
+            arm.position.set(0.6, 5.5, 0);
+            group.add(arm);
+            // Bulb
+            const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.18, 16, 16), matLampBulb);
+            bulb.position.set(1.3, 5.35, 0);
+            group.add(bulb);
+
+            group.position.set(x, 0, z);
+            scene.add(group);
+            return group;
+        }
+        makeStreetLamp(-5, -5);
+        makeStreetLamp(5, -5);
+
+        // ─── TREES ───
+        function makeTree(x, z, scale) {
+            const s = scale || 1;
+            const group = new THREE.Group();
+            const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.1 * s, 0.15 * s, 1.5 * s, 8), matTreeTrunk);
+            trunk.position.y = 0.75 * s;
+            trunk.castShadow = true;
+            group.add(trunk);
+            // Canopy layers
+            for (let i = 0; i < 3; i++) {
+                const r = (1.2 - i * 0.3) * s;
+                const h = (0.8 - i * 0.1) * s;
+                const canopy = new THREE.Mesh(new THREE.SphereGeometry(r, 12, 10), matTreeLeaves);
+                canopy.position.y = (1.8 + i * 0.5) * s;
+                canopy.castShadow = true;
+                group.add(canopy);
+            }
+            group.position.set(x, 0, z);
+            scene.add(group);
+        }
+        makeTree(-8, -7, 0.9);
+        makeTree(-4, -8, 0.7);
+        makeTree(8, -7, 1);
+        makeTree(5, -8.5, 0.65);
+        makeTree(-7, 8, 0.85);
+        makeTree(7, 8.5, 0.75);
+        makeTree(4, 9, 0.9);
+
+        // ─── CARS ───
+        function makeCar(x, z, mat, rotY) {
+            const group = new THREE.Group();
+            group.name = 'car';
+            // Body
+            const body = new THREE.Mesh(new THREE.BoxGeometry(2.8, 0.6, 1.3), mat);
+            body.position.y = 0.5;
+            body.castShadow = true;
+            group.add(body);
+            // Cabin
+            const cabin = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.55, 1.15), mat);
+            cabin.position.set(-0.2, 0.98, 0);
+            cabin.castShadow = true;
+            group.add(cabin);
+            // Glass
+            const glass = new THREE.Mesh(new THREE.BoxGeometry(1.35, 0.48, 1.1), matCarGlass);
+            glass.position.set(-0.2, 1.0, 0);
+            group.add(glass);
+            // Wheels
+            const wheelGeo = new THREE.CylinderGeometry(0.22, 0.22, 0.15, 16);
+            const positions = [[-0.85, 0.22, 0.7], [-0.85, 0.22, -0.7], [0.85, 0.22, 0.7], [0.85, 0.22, -0.7]];
+            positions.forEach(([wx, wy, wz]) => {
+                const wheel = new THREE.Mesh(wheelGeo, matTire);
+                wheel.position.set(wx, wy, wz);
+                wheel.rotation.x = Math.PI / 2;
+                wheel.castShadow = true;
+                group.add(wheel);
+            });
+            // Headlights
+            const hlMat = new THREE.MeshStandardMaterial({ color: 0xffffcc, emissive: 0xffffaa, emissiveIntensity: 1.5 });
+            const hl1 = new THREE.Mesh(new THREE.SphereGeometry(0.08, 8, 8), hlMat);
+            hl1.position.set(1.42, 0.5, 0.4);
+            group.add(hl1);
+            const hl2 = hl1.clone();
+            hl2.position.z = -0.4;
+            group.add(hl2);
+
+            group.position.set(x, 0, z);
+            group.rotation.y = rotY || 0;
+            scene.add(group);
+            return group;
+        }
+        const car1 = makeCar(-6, -1.8, matCarRed, 0);
+        const car2 = makeCar(6, 1.8, matCarBlue, Math.PI);
+
+        // ─── PEDESTRIANS ───
+        function makePedestrian(x, z, bodyColor, legColor) {
+            const group = new THREE.Group();
+            group.name = 'pedestrian';
+            // Head
+            const head = new THREE.Mesh(new THREE.SphereGeometry(0.18, 12, 12), matSkin);
+            head.position.y = 1.55;
+            head.castShadow = true;
+            group.add(head);
+            // Body
+            const bodyMat = new THREE.MeshStandardMaterial({ color: bodyColor, roughness: 0.7 });
+            const torso = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.55, 0.25), bodyMat);
+            torso.position.y = 1.15;
+            torso.castShadow = true;
+            group.add(torso);
+            // Legs
+            const legMat = new THREE.MeshStandardMaterial({ color: legColor, roughness: 0.8 });
+            const leg1 = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.5, 0.15), legMat);
+            leg1.position.set(-0.08, 0.6, 0);
+            leg1.castShadow = true;
+            group.add(leg1);
+            const leg2 = leg1.clone();
+            leg2.position.x = 0.08;
+            group.add(leg2);
+
+            group.position.set(x, 0.35, z);
+            scene.add(group);
+            return group;
+        }
+        const ped1 = makePedestrian(-0.5, -1.5, 0x3f51b5, 0x212121);
+        const ped2 = makePedestrian(0.3, -5.5, 0xe91e63, 0x4a148c);
+        const ped3 = makePedestrian(0.6, 1, 0xff9800, 0x333333);
+
+        // ─── STARS (particles) ───
+        const starGeo = new THREE.BufferGeometry();
+        const starPositions = [];
+        for (let i = 0; i < 400; i++) {
+            starPositions.push(
+                (Math.random() - 0.5) * 200,
+                Math.random() * 80 + 20,
+                (Math.random() - 0.5) * 200
+            );
+        }
+        starGeo.setAttribute('position', new THREE.Float32BufferAttribute(starPositions, 3));
+        const starMat = new THREE.PointsMaterial({ color: 0xffffff, size: 0.15, sizeAttenuation: true });
+        const stars = new THREE.Points(starGeo, starMat);
+        scene.add(stars);
+
+        // ─── POI DATA ───
+        const POI_DATA = {
+            semaforo: {
+                target: new THREE.Vector3(-3, 3.5, -4.5),
+                camOffset: new THREE.Vector3(-1, 3, 3),
+                title: '🚦 Semáforo Inteligente',
+                color: '#00e676',
+                body: '<strong>Semáforo con detección de peatones.</strong> Usa sensores infrarrojos para detectar la presencia de personas en la acera y ajusta automáticamente el tiempo de cruce. Cuando detecta peatones, extiende la fase verde peatonal para garantizar un cruce seguro.<br><br>🔬 <strong>Sensor:</strong> HC-SR04 ultrasónico<br>⏱ <strong>Tiempo mínimo verde:</strong> 15 segundos<br>📐 <strong>Cobertura:</strong> 180° frente al cruce'
+            },
+            radar: {
+                target: new THREE.Vector3(-6, 1.5, -0.5),
+                camOffset: new THREE.Vector3(3, 2, 3),
+                title: '📡 Radar de Velocidad',
+                color: '#00b4d8',
+                body: '<strong>Sensor radar que mide la velocidad de los autos.</strong> Si un vehículo excede el límite de 40 km/h, activa alertas luminosas y sonoras para advertir tanto al conductor como a los peatones.<br><br>📊 <strong>Velocidad detectada:</strong> 72 km/h ⚠️<br>🚨 <strong>Límite:</strong> 40 km/h<br>📐 <strong>d = v² ÷ (2×a)</strong> = distancia de frenado'
+            },
+            cruce: {
+                target: new THREE.Vector3(0, 0.2, 0),
+                camOffset: new THREE.Vector3(0, 6, 5),
+                title: '🚶 Cruce Peatonal Inteligente',
+                color: '#ffd60a',
+                body: '<strong>Franjas luminosas LED empotradas en el pavimento.</strong> Se iluminan en verde cuando es seguro cruzar y en rojo cuando hay vehículos acercándose a alta velocidad. Son especialmente visibles de noche, reduciendo accidentes en un <strong>40%</strong>.<br><br>💡 <strong>LEDs:</strong> WS2812B RGB programables<br>🌙 <strong>Visibilidad nocturna:</strong> +300% vs marcas convencionales<br>⚡ <strong>Consumo:</strong> Solo 12W por metro'
+            },
+            senal: {
+                target: new THREE.Vector3(-7, 2.5, -4.5),
+                camOffset: new THREE.Vector3(2, 2, 3),
+                title: '⚠️ Señal de Advertencia',
+                color: '#ffd60a',
+                body: '<strong>Señales de advertencia ubicadas a 50 metros del cruce.</strong> Alertan a los conductores con luz intermitente cuando hay peatones cruzando. Funcionan con energía solar y son completamente autónomas.<br><br>☀️ <strong>Energía:</strong> Panel solar 5W<br>🔋 <strong>Autonomía:</strong> 72 horas sin sol<br>📏 <strong>Distancia:</strong> 50m antes del cruce'
+            },
+            panel: {
+                target: new THREE.Vector3(0, 6, -7),
+                camOffset: new THREE.Vector3(3, 2, 4),
+                title: '📊 Panel Digital de Datos',
+                color: '#00b4d8',
+                body: '<strong>Pantalla LED que muestra información en tiempo real:</strong> velocidad detectada, número de peatones, estado del sistema y alertas activas. Permite a los ciudadanos ver cómo funciona el sistema SmartCross.<br><br>📡 <strong>SMARTCROSS v2.0</strong><br>🚗 Velocidad: <span style="color:#ff2d2d;font-weight:bold">72 km/h</span><br>👥 Peatones: 3<br>✅ Estado: OK'
+            },
+            auto: {
+                target: new THREE.Vector3(-6, 0.8, -1.8),
+                camOffset: new THREE.Vector3(3, 2, 3),
+                title: '🚗 Vehículos Detectados',
+                color: '#ff2d2d',
+                body: '<strong>El sistema detecta vehículos en aproximación</strong> y calcula su velocidad en tiempo real. Si exceden el límite, activa todas las señales de advertencia simultáneamente.<br><br>📐 <strong>Distancia de frenado (60 km/h):</strong><br>d = v² ÷ (2×a) = 3600 ÷ 58 ≈ <strong>28 metros</strong><br><br>📐 <strong>Distancia en reacción (1.5s):</strong><br>d = 60×(1.5÷3.6) ≈ <strong>25 metros</strong><br><br>⚠️ Total mínimo: <strong>53 metros</strong> para frenar'
+            }
+        };
+
+        // ─── CAMERA ANIMATION ───
+        let animating = false;
+        let animStart = 0;
+        let animDuration = 1200;
+        let startPos = new THREE.Vector3();
+        let endPos = new THREE.Vector3();
+        let startTarget = new THREE.Vector3();
+        let endTarget = new THREE.Vector3();
+
+        function animateTo(targetPos, cameraPos, duration) {
+            animating = true;
+            animStart = performance.now();
+            animDuration = duration || 1200;
+            startPos.copy(camera.position);
+            endPos.copy(cameraPos);
+            startTarget.copy(controls.target);
+            endTarget.copy(targetPos);
+        }
+
+        function easeInOutCubic(t) {
+            return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+        }
+
+        // ─── POI FOCUS ───
+        let activePOI = null;
+        window.focusPOI = function (key) {
+            const data = POI_DATA[key];
+            if (!data) return;
+
+            // Toggle off if same
+            document.querySelectorAll('.poi-btn').forEach(b => b.classList.remove('active'));
+            if (activePOI === key) {
+                activePOI = null;
+                closePopup();
+                resetView();
+                return;
+            }
+            activePOI = key;
+            document.getElementById('btn-' + key)?.classList.add('active');
+
+            const camPos = data.target.clone().add(data.camOffset);
+            animateTo(data.target, camPos, 1400);
+
+            // Show popup
+            const popup = document.getElementById('info-popup');
+            document.getElementById('popup-title').innerHTML = `<span style="color:${data.color}">${data.title}</span>`;
+            document.getElementById('popup-body').innerHTML = data.body;
+            popup.style.display = 'block';
+            popup.style.animation = 'none';
+            popup.offsetHeight; // reflow
+            popup.style.animation = 'popup-in 0.4s ease-out';
+        };
+
+        window.closePopup = function () {
+            document.getElementById('info-popup').style.display = 'none';
+            document.querySelectorAll('.poi-btn').forEach(b => b.classList.remove('active'));
+            activePOI = null;
+        };
+
+        window.zoomIn = function () {
+            const dir = new THREE.Vector3().subVectors(controls.target, camera.position).normalize();
+            const newPos = camera.position.clone().add(dir.multiplyScalar(3));
+            animateTo(controls.target, newPos, 500);
+        };
+
+        window.zoomOut = function () {
+            const dir = new THREE.Vector3().subVectors(camera.position, controls.target).normalize();
+            const newPos = camera.position.clone().add(dir.multiplyScalar(3));
+            animateTo(controls.target, newPos, 500);
+        };
+
+        window.resetView = function () {
+            closePopup();
+            animateTo(new THREE.Vector3(0, 0, 0), new THREE.Vector3(22, 18, 22), 1200);
+        };
+
+        // ─── ANIMATION LOOP ───
+        const clock = new THREE.Clock();
+
+        function animate() {
+            requestAnimationFrame(animate);
+            const t = clock.getElapsedTime();
+
+            // Camera animation
+            if (animating) {
+                const elapsed = performance.now() - animStart;
+                const progress = Math.min(elapsed / animDuration, 1);
+                const ease = easeInOutCubic(progress);
+
+                camera.position.lerpVectors(startPos, endPos, ease);
+                controls.target.lerpVectors(startTarget, endTarget, ease);
+
+                if (progress >= 1) animating = false;
+            }
+
+            // Green light pulsing
+            const greenPulse = 0.8 + Math.sin(t * 3) * 0.7;
+            matGreenOn.emissiveIntensity = greenPulse;
+            tlGlowL.intensity = 0.6 + Math.sin(t * 3) * 0.4;
+            tlGlowR.intensity = 0.6 + Math.sin(t * 3) * 0.4;
+
+            // Smart stripe pulsing
+            const smartPulse = 0.25 + Math.sin(t * 2) * 0.2;
+            matSmartStripe.emissiveIntensity = smartPulse;
+            matSmartStripe.opacity = 0.5 + Math.sin(t * 2) * 0.25;
+
+            // Warning sign pulsing
+            matYellow.emissiveIntensity = 0.3 + Math.sin(t * 2.5) * 0.4;
+
+            // Radar sensor
+            matBlue.emissiveIntensity = 0.3 + Math.sin(t * 4) * 0.4;
+
+            // Lamp glow
+            matLampBulb.emissiveIntensity = 1.5 + Math.sin(t * 0.5) * 0.5;
+            sl1.intensity = 1.5 + Math.sin(t * 0.5) * 0.5;
+            sl2.intensity = 1.5 + Math.sin(t * 0.5 + 1) * 0.5;
+
+            // Pedestrian walking animation
+            if (ped1) ped1.position.z = -1.5 + Math.sin(t * 1.5) * 0.3;
+            if (ped3) ped3.position.z = 1 + Math.sin(t * 1.2 + 0.5) * 0.3;
+
+            // Star twinkle
+            stars.rotation.y = t * 0.003;
+
+            controls.update();
+            renderer.render(scene, camera);
+        }
+
+        // ─── RESIZE ───
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+
+        // ─── LOADING ───
+        setTimeout(() => {
+            document.getElementById('loading').classList.add('hidden');
+        }, 1200);
+
+        animate();
+    </script>
+
+</body>
+
+</html>
